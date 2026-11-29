@@ -19,7 +19,7 @@ BASE_URL = os.environ.get("BASE_URL", "https://smartmarketingprogress-blip.githu
 OUT = "site"
 IMG_DIR = os.path.join(OUT, "img")
 STATE = os.path.join(OUT, "state.json")
-TEMPLATE_VERSION = "v1"  # bump to force a full re-render after design changes
+TEMPLATE_VERSION = "v2"  # bump to force a full re-render after design changes
 
 # Feed product_type prefix -> label shown on the image
 CATEGORIES = [
@@ -30,6 +30,10 @@ CATEGORIES = [
     ("Έπιπλα > Καναπέδες", "ΚΑΝΑΠΕΔΕΣ"),
     ("Στρώματα - Προϊόντα Ύπνου > Στρώματα", "ΣΤΡΩΜΑΤΑ"),
 ]
+
+# Spare parts and accessories are not worth advertising on their own
+EXCLUDE = re.compile(r"ΑΝΤΑΛΛΑΚΤΙΚ|ΑΔΙΑΒΡΟΧ|ΠΡΟΣΤΑΤΕΥΤΙΚ", re.I)
+MIN_PRICE = 20
 
 S = 1080
 TEAL = (69, 166, 181)      # #45a6b5 from neospiti.eu
@@ -90,11 +94,12 @@ def parse_feed(xml):
         if not label:
             continue
         price = re.sub(r"[^\d.]", "", tag(block, "g:price"))
-        if not price:
+        name = tag(block, "title")
+        if not price or float(price) < MIN_PRICE or EXCLUDE.search(name):
             continue
         out.append({
             "id": pid,
-            "name": tag(block, "title"),
+            "name": name,
             "price": price,
             "label": label,
             "category": next(t for t in types if any(t.startswith(p) for p, _ in CATEGORIES)),
@@ -205,11 +210,15 @@ def render(p):
             imgs.append(im)
     if not imgs:
         return None
-    scored = [(white_ratio(i), i) for i in imgs]
-    cut = max(scored, key=lambda t: t[0])[1]
-    # room photo: not the cut-out, not portrait-only charts, clearly not a white-background shot
-    life_c = [(w, i) for w, i in scored if i is not cut and i.width >= i.height * 0.75 and w < 0.45]
-    life = min(life_c, key=lambda t: t[0])[1] if life_c else None
+    # The site's first photo (_0) is the hero shot; extra photos can be dimension drawings,
+    # so they are only used as the room photo (clearly not a white-background shot).
+    cut, extras = imgs[0], imgs[1:]
+    hero_is_room = white_ratio(cut) < 0.3
+    life = None
+    if not hero_is_room:
+        life_c = [(white_ratio(i), i) for i in extras if i.width >= i.height * 0.75]
+        life_c = [t for t in life_c if t[0] < 0.3]
+        life = min(life_c, key=lambda t: t[0])[1] if life_c else None
 
     c = Image.new("RGB", (S, S), TEAL)
     card = Image.new("RGB", (1000, 1000), (255, 255, 255))
@@ -230,8 +239,10 @@ def render(p):
     if life is not None:
         fit(card, trim_white(cut), (30, top, 420, h), False)
         fit(card, life, (470, top, 500, h), True, 20)
+    elif hero_is_room:
+        fit(card, cut, (40, top, 920, h), True, 20)
     else:
-        fit(card, trim_white(cut) if white_ratio(cut) > 0.3 else cut, (50, top, 900, h), False)
+        fit(card, trim_white(cut), (50, top, 900, h), False)
 
     y = 725
     for line in wrap(d, clean_name(p["name"]), F_NAME, 900):
