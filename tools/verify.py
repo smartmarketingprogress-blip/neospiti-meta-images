@@ -20,16 +20,19 @@ with ThreadPoolExecutor(16) as ex:
     bad = [b for b in ex.map(chk, rows) if b]
 print("SET_IMAGES", len(rows), "BAD", len(bad))
 for b in bad[:50]: print("BAD", *b)
-# site feed: products in the 6 categories without images
-raw = requests.get(g.FEED_URL, timeout=120).text
+# site feed: products in the 6 categories that are not in the set
+raw = g.session.get(g.FEED_URL, timeout=120).text
 ours = {r["id"] for r in rows}
-noimg = []; notin = 0; total = 0
+total = noimg = filt = 0; miss = []
 for blk in raw.split("<item>")[1:]:
-    pid = g.tag(blk, "g:id"); img = g.tag(blk, "g:image_link") or ""
-    types = re.findall(r"<g:product_type>(.*?)</g:product_type>", blk, re.S)
-    if not any(t.strip().startswith(p) for t in types for p, _ in g.CATEGORIES): continue
+    pid = g.tag(blk, "g:id"); img = g.tag(blk, "g:image_link")
+    types = [g.html.unescape(re.sub(r"<!\[CDATA\[|\]\]>", "", t)).strip() for t in re.findall(r"<g:product_type>([\s\S]*?)</g:product_type>", blk)]
+    if not any(t.startswith(p) for t in types for p, _ in g.CATEGORIES): continue
     total += 1
-    if pid not in ours:
-        notin += 1
-        if not img.strip(): noimg.append(pid)
-print("CAT6_TOTAL", total, "NOT_IN_SET", notin, "OF_WHICH_NO_IMAGE", len(noimg))
+    if pid in ours: continue
+    if not img: noimg += 1; continue
+    price = re.sub(r"[^\d.]", "", g.tag(blk, "g:price")); name = g.tag(blk, "title")
+    if not price or float(price) < g.MIN_PRICE or g.EXCLUDE.search(name): filt += 1; continue
+    miss.append((pid, name[:60]))
+print("CAT6_TOTAL", total, "IN_SET", len(ours), "NO_IMAGE_ON_SITE", noimg, "FILTERED_PARTS_CHEAP", filt, "OTHER_MISSING", len(miss))
+for m in miss[:30]: print("MISS", *m)
