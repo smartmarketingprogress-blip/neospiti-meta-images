@@ -324,9 +324,9 @@ def main():
     ready = [p for p in products if p["id"] in state and os.path.exists(os.path.join(IMG_DIR, p["id"] + ".jpg"))]
     with open(os.path.join(OUT, "feed.csv"), "w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
-        w.writerow(["id", "image_link"])
+        w.writerow(["id", "image_link", "custom_label_4"])
         for p in ready:
-            w.writerow([p["id"], f"{BASE_URL}/img/{p['id']}.jpg?v={state[p['id']]}"])
+            w.writerow([p["id"], f"{BASE_URL}/img/{p['id']}.jpg?v={state[p['id']]}", "sm_ad_image"])
     catalog = [{"id": p["id"], "n": clean_name(p["name"]), "c": p["label"], "p": fmt_price(p["price"]),
                 "v": state[p["id"]]} for p in ready]
     with open(os.path.join(OUT, "products.json"), "w", encoding="utf-8") as fh:
