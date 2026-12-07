@@ -1,0 +1,28 @@
+name: Reel assets
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "Comma-separated product ids"
+        required: true
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-dejavu-core
+          pip install -q pillow requests
+      - run: python reel/fetch_reel.py "${{ github.event.inputs.ids }}"
+      - run: |
+          git config user.name "SM Progress"
+          git config user.email "smartmarketingprogress@gmail.com"
+          git checkout -B reel-assets
+          git add -f reel/assets
+          git commit -m "Reel assets"
+          git push -f origin reel-assets
