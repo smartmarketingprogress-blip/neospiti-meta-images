@@ -104,6 +104,7 @@ def parse_feed(xml):
             "label": label,
             "category": next(t for t in types if any(t.startswith(p) for p, _ in CATEGORIES)),
             "main": original(img),
+            "thumb": img,
         })
     return out
 
@@ -198,7 +199,7 @@ def wrap(draw, text, fnt, maxw, lines=2):
 LOGO = None
 
 def render(p):
-    main = get(p["main"])
+    main = get(p["main"]) or get(p["thumb"])
     imgs = []
     if main:
         im = to_img(main)
