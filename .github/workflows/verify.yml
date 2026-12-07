@@ -1,0 +1,11 @@
+name: verify
+on: workflow_dispatch
+jobs:
+  v:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get install -y libcairo2 >/dev/null && pip install -q requests pillow cairosvg
+      - run: python tools/verify.py
